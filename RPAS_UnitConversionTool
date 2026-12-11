@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RPAS Unit Converter</title>
+
+<style>
+
+:root{
+    --bg:#0f172a;
+    --panel:#1e293b;
+    --panel-light:#334155;
+    --accent:#38bdf8;
+    --accent-hover:#67d3ff;
+    --text:#f8fafc;
+    --muted:#94a3b8;
+    --success:#22c55e;
+    --border:#475569;
+}
+
+*{
+    box-sizing:border-box;
+}
+
+body{
+    margin:0;
+    padding:20px;
+    font-family:"Segoe UI", Arial, sans-serif;
+    background:
+        linear-gradient(
+            135deg,
+            #0f172a 0%,
+            #1e293b 100%
+        );
+    color:var(--text);
+    min-height:100vh;
+}
+
+.container{
+    max-width:550px;
+    margin:0 auto;
+}
+
+.card{
+    background:var(--panel);
+    border-radius:20px;
+    padding:28px;
+    box-shadow:
+        0 20px 40px rgba(0,0,0,0.35);
+}
+
+.header{
+    text-align:center;
+    margin-bottom:25px;
+}
+
+.header h1{
+    margin:0;
+    font-size:2rem;
+    font-weight:700;
+}
+
+.header p{
+    margin-top:8px;
+    color:var(--muted);
+}
+
+.tabs{
+    display:flex;
+    gap:8px;
+    flex-wrap:wrap;
+    margin-bottom:25px;
+}
+
+.tab-button{
+    flex:1;
+    min-width:100px;
+    padding:12px;
+    border:none;
+    border-radius:10px;
+    background:var(--panel-light);
+    color:var(--text);
+    cursor:pointer;
+    transition:all 0.2s ease;
+    font-size:0.95rem;
+}
+
+.tab-button:hover{
+    background:#475569;
+}
+
+.tab-button.active{
+    background:var(--accent);
+    color:#000;
+    font-weight:700;
+}
+
+.form-group{
+    margin-bottom:18px;
+}
+
+label{
+    display:block;
+    margin-bottom:6px;
+    color:var(--muted);
+    font-weight:600;
+}
+
+input,
+select{
+    width:100%;
+    padding:12px;
+    border-radius:10px;
+    border:1px solid var(--border);
+    background:#0f172a;
+    color:white;
+    font-size:1rem;
+}
+
+input:focus,
+select:focus{
+    outline:none;
+    border-color:var(--accent);
+}
+
+.unit-grid{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:15px;
+}
+
+.result-card{
+    margin-top:25px;
+    background:#0f172a;
+    border:1px solid var(--border);
+    border-radius:15px;
+    padding:25px;
+    text-align:center;
+}
+
+.result-label{
+    color:var(--muted);
+    margin-bottom:10px;
+    font-size:0.95rem;
+}
+
+.result-value{
+    color:var(--accent);
+    font-size:2.25rem;
+    font-weight:700;
+    word-wrap:break-word;
+}
+
+.copy-btn{
+    width:100%;
+    margin-top:20px;
+    padding:14px;
+    border:none;
+    border-radius:10px;
+    background:var(--accent);
+    color:#000;
+    font-size:1rem;
+    font-weight:700;
+    cursor:pointer;
+    transition:all 0.2s ease;
+}
+
+.copy-btn:hover{
+    background:var(--accent-hover);
+}
+
+.copy-status{
+    margin-top:10px;
+    text-align:center;
+    color:var(--success);
+    min-height:20px;
+}
+
+.footer{
+    text-align:center;
+    margin-top:20px;
+    color:var(--muted);
+    font-size:0.85rem;
+}
+
+@media (max-width:500px){
+
+    .unit-grid{
+        grid-template-columns:1fr;
+    }
+
+    .result-value{
+        font-size:1.6rem;
+    }
+
+}
+
+</style>
+</head>
+<body>
+
+<div class="container">
+
+    <div class="card">
+
+        <div class="header">
+            <h1>RPAS Unit Converter</h1>
+            <p>Distance, Altitude, Speed & Temperature</p>
+        </div>
+
+        <div class="tabs" id="tabs"></div>
+
+        <div class="form-group">
+            <label for="inputValue">Input Value</label>
+            <input
+                type="number"
+                id="inputValue"
+                step="any"
+                placeholder="Enter a value..."
+            >
+        </div>
+
+        <div class="unit-grid">
+
+            <div class="form-group">
+                <label for="unitIn">Units In</label>
+                <select id="unitIn"></select>
+            </div>
+
+            <div class="form-group">
+                <label for="unitOut">Units Out</label>
+                <select id="unitOut"></select>
+            </div>
+
+        </div>
+
+        <div class="result-card">
+
+            <div class="result-label">
+                Converted Value
+            </div>
+
+            <div
+                class="result-value"
+                id="resultDisplay">
+                —
+            </div>
+
+        </div>
+
+        <button
+            class="copy-btn"
+            onclick="copyOutput()">
+            Copy Result
+        </button>
+
+        <div
+            class="copy-status"
+            id="copyStatus">
+        </div>
+
+    </div>
+
+    <div class="footer">
+        RPAS Offline Conversion Utility
+    </div>
+
+</div>
+
+<script>
+
+const UNIT_OPTIONS = {
+
+    Distance: ["m", "km", "ft", "mi", "NM"],
+
+    Altitude: ["m AGL", "ft AGL"],
+
+    Speed: ["m/s", "km/h", "mph", "kt"],
+
+    Temperature: ["°C", "°F", "K"]
+
+};
+
+let currentCategory = "Distance";
+
+const tabsDiv = document.getElementById("tabs");
+const inputValue = document.getElementById("inputValue");
+const unitIn = document.getElementById("unitIn");
+const unitOut = document.getElementById("unitOut");
+const resultDisplay = document.getElementById("resultDisplay");
+
+function buildTabs(){
+
+    Object.keys(UNIT_OPTIONS).forEach(category => {
+
+        const button = document.createElement("button");
+
+        button.className = "tab-button";
+
+        button.textContent = category;
+
+        button.addEventListener("click", () => {
+
+            currentCategory = category;
+
+            updateActiveTab();
+
+            populateUnits();
+
+            convertValue();
+
+        });
+
+        tabsDiv.appendChild(button);
+
+    });
+
+    updateActiveTab();
+
+}
+
+function updateActiveTab(){
+
+    document
+        .querySelectorAll(".tab-button")
+        .forEach(btn => {
+
+            btn.classList.toggle(
+                "active",
+                btn.textContent === currentCategory
+            );
+
+        });
+
+}
+
+function populateUnits(){
+
+    unitIn.innerHTML = "";
+    unitOut.innerHTML = "";
+
+    UNIT_OPTIONS[currentCategory].forEach(unit => {
+
+        let option1 = document.createElement("option");
+        option1.value = unit;
+        option1.textContent = unit;
+        unitIn.appendChild(option1);
+
+        let option2 = document.createElement("option");
+        option2.value = unit;
+        option2.textContent = unit;
+        unitOut.appendChild(option2);
+
+    });
+
+    unitIn.selectedIndex = 0;
+
+    if (UNIT_OPTIONS[currentCategory].length > 1){
+        unitOut.selectedIndex = 1;
+    }
+    else{
+        unitOut.selectedIndex = 0;
+    }
+
+}
+
+function convertValue(){
+
+    const value = parseFloat(
+        inputValue.value
+    );
+
+    if(isNaN(value)){
+
+        resultDisplay.textContent = "—";
+
+        return;
+
+    }
+
+    const result = performConversion(
+        value,
+        currentCategory,
+        unitIn.value,
+        unitOut.value
+    );
+
+    resultDisplay.textContent =
+        Number(result.toFixed(6))
+        .toString();
+
+}
+
+function performConversion(
+    value,
+    category,
+    unitIn,
+    unitOut
+){
+
+    if(unitIn === unitOut){
+        return value;
+    }
+
+    if(category === "Distance"){
+
+        const factors = {
+
+            "m":1,
+            "km":1000,
+            "ft":0.3048,
+            "mi":1609.344,
+            "NM":1852
+
+        };
+
+        const meters =
+            value * factors[unitIn];
+
+        return (
+            meters /
+            factors[unitOut]
+        );
+
+    }
+
+    else if(category === "Altitude"){
+
+        const factors = {
+
+            "m AGL":1,
+            "ft AGL":0.3048
+
+        };
+
+        const meters =
+            value * factors[unitIn];
+
+        return (
+            meters /
+            factors[unitOut]
+        );
+
+    }
+
+    else if(category === "Speed"){
+
+        const factors = {
+
+            "m/s":1,
+            "km/h":0.277777778,
+            "mph":0.44704,
+            "kt":0.514444
+
+        };
+
+        const ms =
+            value * factors[unitIn];
+
+        return (
+            ms /
+            factors[unitOut]
+        );
+
+    }
+
+    else if(category === "Temperature"){
+
+        let c;
+
+        if(unitIn === "°C"){
+            c = value;
+        }
+        else if(unitIn === "°F"){
+            c = (value - 32) * 5 / 9;
+        }
+        else if(unitIn === "K"){
+            c = value - 273.15;
+        }
+
+        if(unitOut === "°C"){
+            return c;
+        }
+        else if(unitOut === "°F"){
+            return (c * 9 / 5) + 32;
+        }
+        else if(unitOut === "K"){
+            return c + 273.15;
+        }
+
+    }
+
+    return value;
+
+}
+
+function copyOutput(){
+
+    const value =
+        resultDisplay.textContent;
+
+    if(
+        value === "—" ||
+        value === ""
+    ){
+        return;
+    }
+
+    navigator.clipboard.writeText(
+        value
+    );
+
+    const status =
+        document.getElementById(
+            "copyStatus"
+        );
+
+    status.textContent =
+        "✓ Copied to clipboard";
+
+    setTimeout(() => {
+
+        status.textContent = "";
+
+    }, 1500);
+
+}
+
+inputValue.addEventListener(
+    "input",
+    convertValue
+);
+
+unitIn.addEventListener(
+    "change",
+    convertValue
+);
+
+unitOut.addEventListener(
+    "change",
+    convertValue
+);
+
+buildTabs();
+populateUnits();
+
+</script>
+
+</body>
+</html>
